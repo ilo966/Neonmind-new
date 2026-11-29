@@ -8,7 +8,8 @@ on:
       - 'css/**'
       - 'js/**'
       - 'package.json'
-      - 'capacitor.config.json'\n      - 'native/**'
+      - 'capacitor.config.json'
+      - 'native/**'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
