@@ -116,7 +116,7 @@ function downloadGeneratedFile(language, content) {
   const ext = languageExtensions[language.toLowerCase()] || 'txt';
   const blob = new Blob([content], {type:'text/plain;charset=utf-8'});
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download='neonmind-file.'+ext; a.click();
+  const a = document.createElement('a'); a.href=url; a.download='neonmind-file.'+ext; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderAttachments() {
@@ -463,8 +463,8 @@ els.fileInput.addEventListener('change', async () => {
   els.sendBtn.disabled = els.promptInput.value.trim().length === 0 && state.pendingFiles.length === 0;
   els.fileInput.value = '';
 });
-els.closeFilePreview.addEventListener('click', () => { els.filePreviewModal.hidden = true; });
-els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) els.filePreviewModal.hidden = true; });
+els.closeFilePreview.addEventListener('click', () => { els.filePreviewModal.hidden = true; els.filePreviewModal.style.display = 'none'; });
+els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) { els.filePreviewModal.hidden = true; els.filePreviewModal.style.display = 'none'; } });
 
 // Settings Modal
 els.openSettingsBtn.addEventListener('click', () => {
