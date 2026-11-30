@@ -364,3 +364,14 @@ input:checked + .slider::before { transform: translateX(18px); }
   .floating-assistant-btn { bottom:98px; }
   .assistant-panel { bottom:160px; }
 }
+
+/* File attachments and generated-file preview */
+.attach-btn{background:transparent;border:1px solid var(--border-subtle);border-radius:10px;padding:6px 10px;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer}
+.attachment-tray{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.attachment-chip{background:var(--bg-surface-hover);border:1px solid var(--border-subtle);border-radius:12px;padding:5px 9px;font-size:11px;color:var(--text-secondary);display:flex;align-items:center;gap:8px;max-width:100%;overflow-wrap:anywhere}
+.attachment-chip button{border:0;background:transparent;color:inherit;font-size:16px;cursor:pointer}
+.code-header-actions{display:flex;gap:5px}
+.preview-code-btn,.download-code-btn{background:transparent;border:0;color:var(--text-secondary);font-size:12px;cursor:pointer;padding:3px 6px}
+.file-preview-card{max-height:80vh}
+.file-preview-body{overflow:auto;max-height:65vh;padding:16px}
+.file-preview-body pre{white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);font-size:13px;color:var(--text-primary)}
