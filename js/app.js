@@ -89,13 +89,13 @@ function renderMarkdownWithCodeHeaders(markdownText) {
     header.className = 'code-block-header';
     header.innerHTML = `<span>${lang}</span><div class="code-header-actions"><button class="preview-code-btn" type="button">Preview</button><button class="download-code-btn" type="button">Save</button><button class="copy-code-btn" type="button">Copy</button></div>`;
 
-    header.querySelector('.preview-code-btn').addEventListener('click', () => openFilePreview(lang, codeEl.innerText));
-    header.querySelector('.download-code-btn').addEventListener('click', () => downloadGeneratedFile(lang, codeEl.innerText));
+    header.querySelector('.preview-code-btn').addEventListener('click', () => openFilePreview(lang, codeEl.textContent || ''));
+    header.querySelector('.download-code-btn').addEventListener('click', () => downloadGeneratedFile(lang, codeEl.textContent || ''));
     header.querySelector('.copy-code-btn').addEventListener('click', async (e) => {
       const button = e.currentTarget;
       const copied = await copyText(codeEl.textContent || '');
-      button.textContent = copied ? 'Copied' : 'Failed';
-      setTimeout(() => (button.textContent = 'Copy'), 1500);
+      button.textContent = copied ? 'Copied' : 'Copy failed';
+      setTimeout(() => { button.textContent = 'Copy'; }, 1500);
     });
 
     pre.parentNode.insertBefore(container, pre);
@@ -110,15 +110,25 @@ function renderMarkdownWithCodeHeaders(markdownText) {
 const languageExtensions = {javascript:'js',js:'js',typescript:'ts',ts:'ts',python:'py',py:'py',html:'html',css:'css',json:'json',xml:'xml',markdown:'md',md:'md',java:'java',kotlin:'kt',kt:'kt',bash:'sh',sh:'sh',yaml:'yml',yml:'yml',csv:'csv',text:'txt',txt:'txt'};
 function openFilePreview(name, content) {
   els.filePreviewTitle.textContent = name || 'File preview';
-  els.filePreviewContent.textContent = content;
-  els.filePreviewModal.hidden = false;
+  els.filePreviewContent.textContent = content || '';
+  els.filePreviewModal.removeAttribute('hidden');
 }
 function downloadGeneratedFile(language, content) {
-  const ext = languageExtensions[language.toLowerCase()] || 'txt';
-  const blob = new Blob([content], {type:'text/plain;charset=utf-8'});
+  const ext = languageExtensions[(language || '').toLowerCase()] || 'txt';
+  const blob = new Blob([content || ''], {type:'text/plain;charset=utf-8'});
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download='neonmind-file.'+ext; a.style.display='none'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'neonmind-file.' + ext; a.style.display = 'none';
+  document.body.appendChild(a);
+  try { a.click(); } catch (e) {}
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  // WebView fallback: present the file content for manual save/share if downloads are blocked.
+  setTimeout(() => {
+    if (!document.visibilityState || document.visibilityState === 'visible') {
+      openFilePreview('Save file · ' + ext, content || '');
+    }
+  }, 400);
 }
 function renderAttachments() {
   els.attachmentTray.innerHTML='';
@@ -464,35 +474,9 @@ els.fileInput.addEventListener('change', async () => {
   els.sendBtn.disabled = els.promptInput.value.trim().length === 0 && state.pendingFiles.length === 0;
   els.fileInput.value = '';
 });
-els.closeFilePreview.addEventListener('click', () => { els.filePreviewModal.hidden = true; els.filePreviewModal.style.display = 'none'; });
-els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) { els.filePreviewModal.hidden = true; els.filePreviewModal.style.display = 'none'; } });
-
-// Settings Modal
-els.openSettingsBtn.addEventListener('click', () => {
-  els.apiEndpointInput.value = state.settings.apiEndpoint || '';
-  els.systemPromptInput.value = state.settings.systemPrompt || '';
-  els.streamToggle.checked = state.settings.stream !== false;
-  els.attachmentsToggle.checked = state.settings.allowAttachments !== false;
-  els.themeSelect.value = state.settings.theme || 'dark';
-  els.handednessSelect.value = state.settings.handedness || 'right';
-  els.settingsModal.hidden = false;
-});
-
-els.closeSettingsBtn.addEventListener('click', () => {
-  els.settingsModal.hidden = true;
-});
-
-els.saveSettingsBtn.addEventListener('click', () => {
-  state.settings = {
-    apiEndpoint: els.apiEndpointInput.value.trim(),
-    systemPrompt: els.systemPromptInput.value.trim(),
-    stream: els.streamToggle.checked,
-    allowAttachments: els.attachmentsToggle.checked,
-    theme: els.themeSelect.value,
-    handedness: els.handednessSelect.value
-  };
-  localStorage.setItem('neonmind_settings', JSON.stringify(state.settings));
-  applyPreferences();
+els.closeFilePreview.addEventListener('click', () => els.filePreviewModal.setAttribute('hidden',''));
+els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) els.filePreviewModal.setAttribute('hidden',''); });
+applyPreferences();
   els.settingsModal.hidden = true;
 });
 
