@@ -445,7 +445,23 @@ document.querySelectorAll('.suggestion-chip').forEach(chip => {
   });
 });
 
-// Settings Modal
+
+els.attachBtn.addEventListener('click', () => {
+  if (state.settings.allowAttachments === false) { alert('Attachments are disabled in Settings'); return; }
+  els.fileInput.click();
+});
+els.fileInput.addEventListener('change', async () => {
+  for (const file of Array.from(els.fileInput.files || [])) {
+    try { state.pendingFiles.push(await readAttachment(file)); }
+    catch (error) { alert(error.message); }
+  }
+  renderAttachments();
+  els.sendBtn.disabled = els.promptInput.value.trim().length === 0 && state.pendingFiles.length === 0;
+  els.fileInput.value = '';
+});
+els.closeFilePreview.addEventListener('click', () => { els.filePreviewModal.hidden = true; });
+els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) els.filePreviewModal.hidden = true; });
+\n// Settings Modal
 els.openSettingsBtn.addEventListener('click', () => {
   els.apiEndpointInput.value = state.settings.apiEndpoint || '';
   els.systemPromptInput.value = state.settings.systemPrompt || '';
