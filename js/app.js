@@ -477,8 +477,6 @@ els.fileInput.addEventListener('change', async () => {
 els.closeFilePreview.addEventListener('click', () => els.filePreviewModal.setAttribute('hidden',''));
 els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) els.filePreviewModal.setAttribute('hidden',''); });
 applyPreferences();
-  els.settingsModal.hidden = true;
-});
 
 els.checkUpdatesBtn.addEventListener('click', () => {
   window.open('https://github.com/ilo966/Neonmind-new/releases', '_blank', 'noopener');
