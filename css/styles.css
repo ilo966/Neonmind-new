@@ -375,3 +375,12 @@ input:checked + .slider::before { transform: translateX(18px); }
 .file-preview-card{max-height:80vh}
 .file-preview-body{overflow:auto;max-height:65vh;padding:16px}
 .file-preview-body pre{white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);font-size:13px;color:var(--text-primary)}
+
+/* Reliable generated code actions and preview dialog */
+.code-block-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.code-header-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.code-header-actions button{min-height:32px;padding:6px 9px;touch-action:manipulation}
+#filePreviewModal{z-index:9999;position:fixed;inset:0;align-items:center;justify-content:center;padding:16px}
+#filePreviewModal:not([hidden]){display:flex}
+.file-preview-card{width:min(720px,100%);margin:auto}
+.file-preview-body{min-height:120px}
