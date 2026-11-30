@@ -352,13 +352,13 @@ async function sendToAIProvider(messages, model) {
 
 async function handleSend() {
   const text = els.promptInput.value.trim();
-  if (!text) return;
+  if (!text && !state.pendingFiles.length) return;
 
   if (!getActiveChat()) createNewChat();
 
   const chat = getActiveChat();
   if (chat.messages.length === 0) {
-    chat.title = text.slice(0, 38) + (text.length > 38 ? '...' : '');
+    const titleText = text || state.pendingFiles.map(f=>f.name).join(', ');\n    chat.title = titleText.slice(0, 38) + (titleText.length > 38 ? '...' : '');
   }
 
   const fileContext = state.pendingFiles.map(f => f.type==='text' ? '\\n\\n[Attached file: '+f.name+' ]\\n'+f.content : f.content).join('\\n\\n');
@@ -425,7 +425,7 @@ els.clearChatBtn.addEventListener('click', () => {
 els.promptInput.addEventListener('input', () => {
   els.promptInput.style.height = 'auto';
   els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 180) + 'px';
-  els.sendBtn.disabled = els.promptInput.value.trim().length === 0;
+  els.sendBtn.disabled = els.promptInput.value.trim().length === 0 && state.pendingFiles.length === 0;
 });
 
 els.promptInput.addEventListener('keydown', (e) => {
