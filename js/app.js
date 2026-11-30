@@ -3,7 +3,7 @@ const API_ENDPOINT = 'https://neonmindnewai.vercel.app/api/chat';
 
 const state = {
   chats: JSON.parse(localStorage.getItem('neonmind_chats') || '[]'),
-  activeChatId: null,
+  activeChatId: null,\n  pendingFiles: [],
   settings: JSON.parse(localStorage.getItem('neonmind_settings') || JSON.stringify({
     apiEndpoint: API_ENDPOINT,
     systemPrompt: 'You are a helpful, concise AI assistant.',
@@ -48,7 +48,15 @@ const els = {
   voiceAssistantBtn: document.getElementById('voiceAssistantBtn'),
   batteryAssistantBtn: document.getElementById('batteryAssistantBtn'),
   askAssistantBtn: document.getElementById('askAssistantBtn'),
-  assistantPanelStatus: document.getElementById('assistantPanelStatus')
+  assistantPanelStatus: document.getElementById('assistantPanelStatus'),
+  fileInput: document.getElementById('fileInput'),
+  attachBtn: document.getElementById('attachBtn'),
+  attachmentTray: document.getElementById('attachmentTray'),
+  attachmentsToggle: document.getElementById('attachmentsToggle'),
+  filePreviewModal: document.getElementById('filePreviewModal'),
+  filePreviewTitle: document.getElementById('filePreviewTitle'),
+  filePreviewContent: document.getElementById('filePreviewContent'),
+  closeFilePreview: document.getElementById('closeFilePreview')
 };
 
 // Configure Marked & Highlight.js
@@ -78,8 +86,10 @@ function renderMarkdownWithCodeHeaders(markdownText) {
 
     const header = document.createElement('div');
     header.className = 'code-block-header';
-    header.innerHTML = `<span>${lang}</span><button class="copy-code-btn" type="button">Copy</button>`;
+    header.innerHTML = `<span>${lang}</span><div class="code-header-actions"><button class="preview-code-btn" type="button">Preview</button><button class="download-code-btn" type="button">Save</button><button class="copy-code-btn" type="button">Copy</button></div>`;
 
+    header.querySelector('.preview-code-btn').addEventListener('click', () => openFilePreview(lang, codeEl.innerText));
+    header.querySelector('.download-code-btn').addEventListener('click', () => downloadGeneratedFile(lang, codeEl.innerText));
     header.querySelector('.copy-code-btn').addEventListener('click', (e) => {
       navigator.clipboard.writeText(codeEl.innerText);
       e.target.textContent = 'Copied';
@@ -94,7 +104,39 @@ function renderMarkdownWithCodeHeaders(markdownText) {
   return wrapper.innerHTML;
 }
 
-// Chat State Management
+
+const languageExtensions = {javascript:'js',js:'js',typescript:'ts',ts:'ts',python:'py',py:'py',html:'html',css:'css',json:'json',xml:'xml',markdown:'md',md:'md',java:'java',kotlin:'kt',kt:'kt',bash:'sh',sh:'sh',yaml:'yml',yml:'yml',csv:'csv',text:'txt',txt:'txt'};
+function openFilePreview(name, content) {
+  els.filePreviewTitle.textContent = name || 'File preview';
+  els.filePreviewContent.textContent = content;
+  els.filePreviewModal.hidden = false;
+}
+function downloadGeneratedFile(language, content) {
+  const ext = languageExtensions[language.toLowerCase()] || 'txt';
+  const blob = new Blob([content], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='neonmind-file.'+ext; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderAttachments() {
+  els.attachmentTray.innerHTML='';
+  state.pendingFiles.forEach((file,index)=>{
+    const chip=document.createElement('div');chip.className='attachment-chip';
+    chip.textContent=file.name+' · '+Math.round(file.size/1024)+' KB';
+    const remove=document.createElement('button');remove.textContent='×';remove.type='button';remove.setAttribute('aria-label','Remove '+file.name);
+    remove.onclick=()=>{state.pendingFiles.splice(index,1);renderAttachments();};
+    chip.appendChild(remove);els.attachmentTray.appendChild(chip);
+  });
+}
+async function readAttachment(file) {
+  if(file.size>5*1024*1024) throw new Error(file.name+' is over the 5 MB limit');
+  const allowedText=/\.(txt|md|json|js|ts|py|html|css|xml|csv|log|yaml|yml|java|kt|sh)$/i.test(file.name);
+  if(allowedText) return {name:file.name,size:file.size,type:'text',content:await file.text()};
+  if(file.type.startsWith('image/')) return {name:file.name,size:file.size,type:'image',content:'[Image attached: '+file.name+'. The current AI backend does not analyze image contents yet.]'};
+  if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')) return {name:file.name,size:file.size,type:'unsupported',content:'[PDF attached: '+file.name+'. PDF text extraction is not enabled yet.]'};
+  throw new Error('Unsupported file type: '+file.name);
+}
+\n// Chat State Management
 function applyPreferences() {
   const theme = ['dark', 'light', 'oled', 'ocean', 'material'].includes(state.settings.theme) ? state.settings.theme : 'dark';
   const handedness = state.settings.handedness === 'left' ? 'left' : 'right';
@@ -319,14 +361,16 @@ async function handleSend() {
     chat.title = text.slice(0, 38) + (text.length > 38 ? '...' : '');
   }
 
-  chat.messages.push({ role: 'user', content: text });
+  const fileContext = state.pendingFiles.map(f => f.type==='text' ? '\\n\\n[Attached file: '+f.name+' ]\\n'+f.content : f.content).join('\\n\\n');
+  const outgoingText = text + fileContext;
+  chat.messages.push({ role: 'user', content: outgoingText });
   chat.updatedAt = Date.now();
   saveChats();
   renderHistory();
   els.emptyState.style.display = 'none';
-  appendMessageElement('user', text);
+  appendMessageElement('user', text + (state.pendingFiles.length ? '\\n\\nAttachments: '+state.pendingFiles.map(f=>f.name).join(', ') : ''));
 
-  els.promptInput.value = '';
+  state.pendingFiles = []; renderAttachments();\n  els.promptInput.value = '';
   els.promptInput.style.height = 'auto';
   els.sendBtn.disabled = true;
   scrollToBottom();
@@ -405,7 +449,7 @@ document.querySelectorAll('.suggestion-chip').forEach(chip => {
 els.openSettingsBtn.addEventListener('click', () => {
   els.apiEndpointInput.value = state.settings.apiEndpoint || '';
   els.systemPromptInput.value = state.settings.systemPrompt || '';
-  els.streamToggle.checked = state.settings.stream !== false;
+  els.streamToggle.checked = state.settings.stream !== false;\n  els.attachmentsToggle.checked = state.settings.allowAttachments !== false;
   els.themeSelect.value = state.settings.theme || 'dark';
   els.handednessSelect.value = state.settings.handedness || 'right';
   els.settingsModal.hidden = false;
@@ -419,7 +463,7 @@ els.saveSettingsBtn.addEventListener('click', () => {
   state.settings = {
     apiEndpoint: els.apiEndpointInput.value.trim(),
     systemPrompt: els.systemPromptInput.value.trim(),
-    stream: els.streamToggle.checked,
+    stream: els.streamToggle.checked,\n    allowAttachments: els.attachmentsToggle.checked,
     theme: els.themeSelect.value,
     handedness: els.handednessSelect.value
   };
