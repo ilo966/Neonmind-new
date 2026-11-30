@@ -91,10 +91,11 @@ function renderMarkdownWithCodeHeaders(markdownText) {
 
     header.querySelector('.preview-code-btn').addEventListener('click', () => openFilePreview(lang, codeEl.innerText));
     header.querySelector('.download-code-btn').addEventListener('click', () => downloadGeneratedFile(lang, codeEl.innerText));
-    header.querySelector('.copy-code-btn').addEventListener('click', (e) => {
-      navigator.clipboard.writeText(codeEl.innerText);
-      e.target.textContent = 'Copied';
-      setTimeout(() => (e.target.textContent = 'Copy'), 1500);
+    header.querySelector('.copy-code-btn').addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      const copied = await copyText(codeEl.textContent || '');
+      button.textContent = copied ? 'Copied' : 'Failed';
+      setTimeout(() => (button.textContent = 'Copy'), 1500);
     });
 
     pre.parentNode.insertBefore(container, pre);
