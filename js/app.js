@@ -3,7 +3,8 @@ const API_ENDPOINT = 'https://neonmindnewai.vercel.app/api/chat';
 
 const state = {
   chats: JSON.parse(localStorage.getItem('neonmind_chats') || '[]'),
-  activeChatId: null,\n  pendingFiles: [],
+  activeChatId: null,
+  pendingFiles: [],
   settings: JSON.parse(localStorage.getItem('neonmind_settings') || JSON.stringify({
     apiEndpoint: API_ENDPOINT,
     systemPrompt: 'You are a helpful, concise AI assistant.',
@@ -136,7 +137,8 @@ async function readAttachment(file) {
   if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')) return {name:file.name,size:file.size,type:'unsupported',content:'[PDF attached: '+file.name+'. PDF text extraction is not enabled yet.]'};
   throw new Error('Unsupported file type: '+file.name);
 }
-\n// Chat State Management
+
+// Chat State Management
 function applyPreferences() {
   const theme = ['dark', 'light', 'oled', 'ocean', 'material'].includes(state.settings.theme) ? state.settings.theme : 'dark';
   const handedness = state.settings.handedness === 'left' ? 'left' : 'right';
@@ -358,7 +360,8 @@ async function handleSend() {
 
   const chat = getActiveChat();
   if (chat.messages.length === 0) {
-    const titleText = text || state.pendingFiles.map(f=>f.name).join(', ');\n    chat.title = titleText.slice(0, 38) + (titleText.length > 38 ? '...' : '');
+    const titleText = text || state.pendingFiles.map(f=>f.name).join(', ');
+    chat.title = titleText.slice(0, 38) + (titleText.length > 38 ? '...' : '');
   }
 
   const fileContext = state.pendingFiles.map(f => f.type==='text' ? '\\n\\n[Attached file: '+f.name+' ]\\n'+f.content : f.content).join('\\n\\n');
@@ -370,7 +373,8 @@ async function handleSend() {
   els.emptyState.style.display = 'none';
   appendMessageElement('user', text + (state.pendingFiles.length ? '\\n\\nAttachments: '+state.pendingFiles.map(f=>f.name).join(', ') : ''));
 
-  state.pendingFiles = []; renderAttachments();\n  els.promptInput.value = '';
+  state.pendingFiles = []; renderAttachments();
+  els.promptInput.value = '';
   els.promptInput.style.height = 'auto';
   els.sendBtn.disabled = true;
   scrollToBottom();
@@ -461,11 +465,13 @@ els.fileInput.addEventListener('change', async () => {
 });
 els.closeFilePreview.addEventListener('click', () => { els.filePreviewModal.hidden = true; });
 els.filePreviewModal.addEventListener('click', event => { if (event.target === els.filePreviewModal) els.filePreviewModal.hidden = true; });
-\n// Settings Modal
+
+// Settings Modal
 els.openSettingsBtn.addEventListener('click', () => {
   els.apiEndpointInput.value = state.settings.apiEndpoint || '';
   els.systemPromptInput.value = state.settings.systemPrompt || '';
-  els.streamToggle.checked = state.settings.stream !== false;\n  els.attachmentsToggle.checked = state.settings.allowAttachments !== false;
+  els.streamToggle.checked = state.settings.stream !== false;
+  els.attachmentsToggle.checked = state.settings.allowAttachments !== false;
   els.themeSelect.value = state.settings.theme || 'dark';
   els.handednessSelect.value = state.settings.handedness || 'right';
   els.settingsModal.hidden = false;
@@ -479,7 +485,8 @@ els.saveSettingsBtn.addEventListener('click', () => {
   state.settings = {
     apiEndpoint: els.apiEndpointInput.value.trim(),
     systemPrompt: els.systemPromptInput.value.trim(),
-    stream: els.streamToggle.checked,\n    allowAttachments: els.attachmentsToggle.checked,
+    stream: els.streamToggle.checked,
+    allowAttachments: els.attachmentsToggle.checked,
     theme: els.themeSelect.value,
     handedness: els.handednessSelect.value
   };
