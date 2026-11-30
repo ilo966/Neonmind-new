@@ -362,7 +362,7 @@ async function handleSend() {
   }
 
   const fileContext = state.pendingFiles.map(f => f.type==='text' ? '\\n\\n[Attached file: '+f.name+' ]\\n'+f.content : f.content).join('\\n\\n');
-  const outgoingText = text + fileContext;
+  const outgoingText = (text || 'Please review the attached file(s).') + fileContext;
   chat.messages.push({ role: 'user', content: outgoingText });
   chat.updatedAt = Date.now();
   saveChats();
