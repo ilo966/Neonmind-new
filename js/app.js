@@ -3,6 +3,7 @@ const API_ENDPOINT = 'https://neonmindnewai.vercel.app/api/chat';
 
 const state = {
   chats: JSON.parse(localStorage.getItem('neonmind_chats') || '[]'),
+  plugins: JSON.parse(localStorage.getItem('neonmind_plugins') || '{"github":[]}'),
   activeChatId: null,
   pendingFiles: [],
   isSending: false,
@@ -58,6 +59,14 @@ const els = {
   filePreviewModal: document.getElementById('filePreviewModal'),
   filePreviewTitle: document.getElementById('filePreviewTitle'),
   filePreviewContent: document.getElementById('filePreviewContent'),
+  openPluginsBtn: document.getElementById('openPluginsBtn'),
+  pluginsModal: document.getElementById('pluginsModal'),
+  closePluginsBtn: document.getElementById('closePluginsBtn'),
+  githubRepoInput: document.getElementById('githubRepoInput'),
+  connectGithubBtn: document.getElementById('connectGithubBtn'),
+  githubPluginStatus: document.getElementById('githubPluginStatus'),
+  connectedGithubList: document.getElementById('connectedGithubList'),
+  pluginsMessage: document.getElementById('pluginsMessage'),
   closeFilePreview: document.getElementById('closeFilePreview')
 };
 
@@ -440,6 +449,67 @@ function closeMobileSidebar() {
 }
 
 // Event Listeners
+
+function savePlugins() {
+  localStorage.setItem('neonmind_plugins', JSON.stringify(state.plugins));
+}
+function renderConnectedPlugins() {
+  const repos = Array.isArray(state.plugins.github) ? state.plugins.github : [];
+  els.connectedGithubList.innerHTML = '';
+  els.githubPluginStatus.textContent = repos.length ? repos.length + ' public repo' + (repos.length === 1 ? '' : 's') + ' connected' : 'Not connected';
+  repos.forEach(repo => {
+    const row = document.createElement('div');
+    row.className = 'connected-plugin';
+    const name = document.createElement('span');
+    name.textContent = repo.full_name;
+    const open = document.createElement('a');
+    open.href = repo.html_url; open.target = '_blank'; open.rel = 'noopener noreferrer'; open.textContent = 'Open';
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.textContent = 'Disconnect';
+    remove.addEventListener('click', () => {
+      state.plugins.github = state.plugins.github.filter(item => item.full_name !== repo.full_name);
+      savePlugins(); renderConnectedPlugins();
+      els.pluginsMessage.textContent = repo.full_name + ' disconnected';
+    });
+    row.append(name, open, remove);
+    els.connectedGithubList.appendChild(row);
+  });
+}
+els.openPluginsBtn.addEventListener('click', () => {
+  renderConnectedPlugins();
+  els.pluginsMessage.textContent = '';
+  els.pluginsModal.hidden = false;
+});
+els.closePluginsBtn.addEventListener('click', () => { els.pluginsModal.hidden = true; });
+els.pluginsModal.addEventListener('click', event => { if (event.target === els.pluginsModal) els.pluginsModal.hidden = true; });
+els.connectGithubBtn.addEventListener('click', async () => {
+  const raw = els.githubRepoInput.value.trim();
+  const match = raw.match(/(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)/i);
+  if (!match) { els.pluginsMessage.textContent = 'Enter a valid GitHub repository URL or owner/repo.'; return; }
+  const owner = match[1], name = match[2].replace(/\.git$/i, '');
+  els.connectGithubBtn.disabled = true;
+  els.connectGithubBtn.textContent = 'Checking…';
+  els.pluginsMessage.textContent = 'Checking public repository access…';
+  try {
+    const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name), {
+      headers: { 'Accept': 'application/vnd.github+json' }
+    });
+    if (!response.ok) throw new Error(response.status === 404 ? 'Repository not found or it is private.' : 'GitHub returned HTTP ' + response.status + '.');
+    const data = await response.json();
+    const repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '' };
+    state.plugins.github = Array.isArray(state.plugins.github) ? state.plugins.github : [];
+    state.plugins.github = [repo, ...state.plugins.github.filter(item => item.full_name !== repo.full_name)];
+    savePlugins(); renderConnectedPlugins();
+    els.githubRepoInput.value = '';
+    els.pluginsMessage.textContent = 'Connected ' + repo.full_name + ' (public read-only access).';
+  } catch (error) {
+    els.pluginsMessage.textContent = error.message || 'Could not connect to GitHub.';
+  } finally {
+    els.connectGithubBtn.disabled = false;
+    els.connectGithubBtn.textContent = 'Connect';
+  }
+});
+
 
 els.openSettingsBtn.addEventListener('click', () => {
   els.themeSelect.value = state.settings.theme || 'dark';
