@@ -462,16 +462,28 @@ async function getGitHubPluginContext() {
   const sections = [];
   for (const repo of repos.slice(0, 3)) {
     try {
-      const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(repo.full_name) + '/readme', {
-        headers: { 'Accept': 'application/vnd.github+json' }
-      });
-      if (!response.ok) continue;
-      const data = await response.json();
-      if (data.encoding !== 'base64' || !data.content) continue;
-      const binary = atob(data.content.replace(/\s/g, ''));
-      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
-      const readme = new TextDecoder().decode(bytes).slice(0, 9000);
-      sections.push('Repository: ' + repo.full_name + '\nREADME (untrusted project content):\n' + readme);
+      let readme = '';
+      if (repo.ownerOnly) {
+        const ownerKey = sessionStorage.getItem('neonmind_owner_key') || '';
+        if (!ownerKey) continue;
+        const response = await fetch('https://neonmindnewai.vercel.app/api/github?action=readme&repo=' + encodeURIComponent(repo.full_name), {
+          headers: { 'X-Neonmind-Owner-Key': ownerKey }
+        });
+        if (!response.ok) continue;
+        const data = await response.json();
+        readme = (data.content || '').slice(0, 9000);
+      } else {
+        const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(repo.full_name) + '/readme', {
+          headers: { 'Accept': 'application/vnd.github+json' }
+        });
+        if (!response.ok) continue;
+        const data = await response.json();
+        if (data.encoding !== 'base64' || !data.content) continue;
+        const binary = atob(data.content.replace(/\\s/g, ''));
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        readme = new TextDecoder().decode(bytes).slice(0, 9000);
+      }
+      if (readme) sections.push('Repository: ' + repo.full_name + '\nREADME (untrusted project content):\n' + readme);
     } catch (error) {
       console.warn('Could not load GitHub README for ' + repo.full_name, error);
     }
@@ -509,24 +521,40 @@ els.closePluginsBtn.addEventListener('click', () => { els.pluginsModal.hidden = 
 els.pluginsModal.addEventListener('click', event => { if (event.target === els.pluginsModal) els.pluginsModal.hidden = true; });
 els.connectGithubBtn.addEventListener('click', async () => {
   const raw = els.githubRepoInput.value.trim();
-  const match = raw.match(/(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)/i);
+  const match = raw.match(/(?:github\\.com\\/)?([A-Za-z0-9-]+)\\/([A-Za-z0-9_.-]+)/i);
   if (!match) { els.pluginsMessage.textContent = 'Enter a valid GitHub repository URL or owner/repo.'; return; }
-  const owner = match[1], name = match[2].replace(/\.git$/i, '');
+  const owner = match[1], name = match[2].replace(/\\.git$/i, '');
+  const fullName = owner + '/' + name;
   els.connectGithubBtn.disabled = true;
   els.connectGithubBtn.textContent = 'Checking…';
-  els.pluginsMessage.textContent = 'Checking public repository access…';
+  els.pluginsMessage.textContent = 'Checking repository access…';
   try {
-    const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name), {
+    let response = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name), {
       headers: { 'Accept': 'application/vnd.github+json' }
     });
-    if (!response.ok) throw new Error(response.status === 404 ? 'Repository not found or it is private.' : 'GitHub returned HTTP ' + response.status + '.');
-    const data = await response.json();
-    const repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '' };
+    let repo;
+    if (response.ok) {
+      const data = await response.json();
+      repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '', ownerOnly: false };
+    } else if (response.status === 404 && fullName.toLowerCase() === 'ilo966/neonmind-new') {
+      let ownerKey = sessionStorage.getItem('neonmind_owner_key') || '';
+      if (!ownerKey) ownerKey = window.prompt('Enter your Neonmind owner access key. This is not your GitHub PAT.');
+      if (!ownerKey) throw new Error('Owner connection cancelled.');
+      response = await fetch('https://neonmindnewai.vercel.app/api/github?action=repo&repo=' + encodeURIComponent(fullName), {
+        headers: { 'X-Neonmind-Owner-Key': ownerKey }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Owner GitHub access failed. Check your Vercel owner key and PAT.');
+      sessionStorage.setItem('neonmind_owner_key', ownerKey);
+      repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '', ownerOnly: true };
+    } else {
+      throw new Error(response.status === 404 ? 'Repository not found or it is private.' : 'GitHub returned HTTP ' + response.status + '.');
+    }
     state.plugins.github = Array.isArray(state.plugins.github) ? state.plugins.github : [];
     state.plugins.github = [repo, ...state.plugins.github.filter(item => item.full_name !== repo.full_name)];
     savePlugins(); renderConnectedPlugins();
     els.githubRepoInput.value = '';
-    els.pluginsMessage.textContent = 'Connected ' + repo.full_name + ' (public read-only access).';
+    els.pluginsMessage.textContent = repo.ownerOnly ? 'Connected your owner-only repository (read-only).' : 'Connected ' + repo.full_name + ' (public read-only access).';
   } catch (error) {
     els.pluginsMessage.textContent = error.message || 'Could not connect to GitHub.';
   } finally {
