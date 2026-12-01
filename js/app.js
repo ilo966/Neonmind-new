@@ -5,6 +5,7 @@ const state = {
   chats: JSON.parse(localStorage.getItem('neonmind_chats') || '[]'),
   activeChatId: null,
   pendingFiles: [],
+  isSending: false,
   settings: JSON.parse(localStorage.getItem('neonmind_settings') || JSON.stringify({
     apiEndpoint: API_ENDPOINT,
     systemPrompt: 'You are a helpful, concise AI assistant.',
@@ -350,13 +351,23 @@ function escapeHtml(str) {
 // ============================================================================
 async function sendToAIProvider(messages, model) {
   const { apiEndpoint, systemPrompt } = state.settings;
-  const endpoint = (apiEndpoint || '/api/chat').trim();
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, systemPrompt })
-  });
+  const endpoint = (apiEndpoint || API_ENDPOINT).trim();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages, systemPrompt }),
+      signal: controller.signal
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('The request timed out. Please try again.');
+    throw new Error('Could not connect to Neonmind. Check your internet connection and try again.');
+  } finally {
+    clearTimeout(timeout);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `API error: ${res.status}`);
@@ -365,7 +376,9 @@ async function sendToAIProvider(messages, model) {
 
 async function handleSend() {
   const text = els.promptInput.value.trim();
-  if (!text && !state.pendingFiles.length) return;
+  if (state.isSending || (!text && !state.pendingFiles.length)) return;
+  state.isSending = true;
+  els.sendBtn.disabled = true;
 
   if (!getActiveChat()) createNewChat();
 
@@ -404,6 +417,9 @@ async function handleSend() {
   } catch (err) {
     loadingRow.remove();
     appendMessageElement('assistant', `**Error:** ${err.message}`);
+  } finally {
+    state.isSending = false;
+    els.sendBtn.disabled = els.promptInput.value.trim().length === 0 && state.pendingFiles.length === 0;
   }
   scrollToBottom();
 }
@@ -424,6 +440,33 @@ function closeMobileSidebar() {
 }
 
 // Event Listeners
+
+els.openSettingsBtn.addEventListener('click', () => {
+  els.themeSelect.value = state.settings.theme || 'dark';
+  els.handednessSelect.value = state.settings.handedness || 'right';
+  els.apiEndpointInput.value = state.settings.apiEndpoint || API_ENDPOINT;
+  els.systemPromptInput.value = state.settings.systemPrompt || 'You are a helpful, concise AI assistant.';
+  els.streamToggle.checked = state.settings.stream !== false;
+  els.attachmentsToggle.checked = state.settings.allowAttachments !== false;
+  els.settingsModal.hidden = false;
+});
+els.closeSettingsBtn.addEventListener('click', () => { els.settingsModal.hidden = true; });
+els.settingsModal.addEventListener('click', event => { if (event.target === els.settingsModal) els.settingsModal.hidden = true; });
+els.saveSettingsBtn.addEventListener('click', () => {
+  state.settings = {
+    ...state.settings,
+    theme: els.themeSelect.value,
+    handedness: els.handednessSelect.value,
+    apiEndpoint: els.apiEndpointInput.value.trim() || API_ENDPOINT,
+    systemPrompt: els.systemPromptInput.value.trim() || 'You are a helpful, concise AI assistant.',
+    stream: els.streamToggle.checked,
+    allowAttachments: els.attachmentsToggle.checked
+  };
+  localStorage.setItem('neonmind_settings', JSON.stringify(state.settings));
+  applyPreferences();
+  els.settingsModal.hidden = true;
+});
+
 els.openSidebarBtn.addEventListener('click', toggleSidebar);
 els.closeSidebarBtn.addEventListener('click', closeMobileSidebar);
 els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
