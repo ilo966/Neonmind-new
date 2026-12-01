@@ -479,7 +479,7 @@ async function getGitHubPluginContext() {
         if (!response.ok) continue;
         const data = await response.json();
         if (data.encoding !== 'base64' || !data.content) continue;
-        const binary = atob(data.content.replace(/\\s/g, ''));
+        const binary = atob(data.content.replace(/\s/g, ''));
         const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
         readme = new TextDecoder().decode(bytes).slice(0, 9000);
       }
@@ -521,26 +521,20 @@ els.closePluginsBtn.addEventListener('click', () => { els.pluginsModal.hidden = 
 els.pluginsModal.addEventListener('click', event => { if (event.target === els.pluginsModal) els.pluginsModal.hidden = true; });
 els.connectGithubBtn.addEventListener('click', async () => {
   const raw = els.githubRepoInput.value.trim();
-  const match = raw.match(/(?:github\\.com\\/)?([A-Za-z0-9-]+)\\/([A-Za-z0-9_.-]+)/i);
+  const match = raw.match(/(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)/i);
   if (!match) { els.pluginsMessage.textContent = 'Enter a valid GitHub repository URL or owner/repo.'; return; }
-  const owner = match[1], name = match[2].replace(/\\.git$/i, '');
+  const owner = match[1], name = match[2].replace(/\.git$/i, '');
   const fullName = owner + '/' + name;
   els.connectGithubBtn.disabled = true;
   els.connectGithubBtn.textContent = 'Checking…';
   els.pluginsMessage.textContent = 'Checking repository access…';
   try {
-    let response = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name), {
-      headers: { 'Accept': 'application/vnd.github+json' }
-    });
     let repo;
-    if (response.ok) {
-      const data = await response.json();
-      repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '', ownerOnly: false };
-    } else if (response.status === 404 && fullName.toLowerCase() === 'ilo966/neonmind-new') {
+    if (fullName.toLowerCase() === 'ilo966/neonmind-new') {
       let ownerKey = sessionStorage.getItem('neonmind_owner_key') || '';
       if (!ownerKey) ownerKey = window.prompt('Enter your Neonmind owner access key. This is not your GitHub PAT.');
       if (!ownerKey) throw new Error('Owner connection cancelled.');
-      response = await fetch('https://neonmindnewai.vercel.app/api/github?action=repo&repo=' + encodeURIComponent(fullName), {
+      const response = await fetch('https://neonmindnewai.vercel.app/api/github?action=repo&repo=' + encodeURIComponent(fullName), {
         headers: { 'X-Neonmind-Owner-Key': ownerKey }
       });
       const data = await response.json().catch(() => ({}));
@@ -548,7 +542,12 @@ els.connectGithubBtn.addEventListener('click', async () => {
       sessionStorage.setItem('neonmind_owner_key', ownerKey);
       repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '', ownerOnly: true };
     } else {
-      throw new Error(response.status === 404 ? 'Repository not found or it is private.' : 'GitHub returned HTTP ' + response.status + '.');
+      const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name), {
+        headers: { 'Accept': 'application/vnd.github+json' }
+      });
+      if (!response.ok) throw new Error(response.status === 404 ? 'Repository not found or it is private.' : 'GitHub returned HTTP ' + response.status + '.');
+      const data = await response.json();
+      repo = { full_name: data.full_name, html_url: data.html_url, default_branch: data.default_branch, description: data.description || '', ownerOnly: false };
     }
     state.plugins.github = Array.isArray(state.plugins.github) ? state.plugins.github : [];
     state.plugins.github = [repo, ...state.plugins.github.filter(item => item.full_name !== repo.full_name)];
