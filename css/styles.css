@@ -452,3 +452,31 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme="material"] .typing-dots span { animation: none; }
 }
+
+
+/* Plugin center */
+.plugins-card{max-width:620px;max-height:88vh;display:flex;flex-direction:column}
+.plugins-card .modal-header{align-items:flex-start}
+.plugins-body{overflow:auto}
+.plugin-section{display:flex;flex-direction:column;gap:12px}
+.plugin-section h3{font-size:13px;font-weight:600;color:var(--text-secondary)}
+.plugin-item{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--bg-surface)}
+.plugin-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:#24292f;color:white;font-weight:700}
+.plugin-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.plugin-info strong{font-size:14px}
+.plugin-info p{font-size:12px;color:var(--text-secondary);line-height:1.45}
+.plugin-status,.plugin-coming-item span{font-size:11px;color:var(--text-muted)}
+.plugin-input-label{font-size:12px;color:var(--text-secondary)}
+.plugin-connect-row{display:flex;gap:8px}
+.plugin-connect-row .text-input{min-width:0;flex:1}
+.plugin-connect-row .btn-primary{white-space:nowrap}
+.connected-plugin-list{display:flex;flex-direction:column;gap:7px}
+.connected-plugin{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:13px;font-size:12px}
+.connected-plugin span{min-width:0;flex:1;overflow-wrap:anywhere;color:var(--text-primary)}
+.connected-plugin a{color:var(--accent-primary);text-decoration:none}
+.connected-plugin button{border:0;background:transparent;color:var(--text-muted);font-size:11px;padding:5px;cursor:pointer}
+.plugin-coming-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plugin-coming-item{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--bg-surface)}
+.plugin-coming-item strong{font-size:12px}
+.plugins-message{min-height:18px;color:var(--accent-primary);font-size:12px}
+@media(max-width:480px){.plugin-connect-row{flex-direction:column}.plugin-coming-grid{grid-template-columns:1fr 1fr}}
