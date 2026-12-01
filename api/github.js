@@ -26,6 +26,6 @@ module.exports = async function handler(req,res) {
     if(!upstream.ok) return res.status(upstream.status===404?404:upstream.status===403?403:502).json({error:upstream.status===404?"Repository or README not found. Check PAT repository access.":"GitHub could not complete the request."});
     if(action==="repo") return res.status(200).json({full_name:data.full_name,html_url:data.html_url,default_branch:data.default_branch,description:data.description||"",private:Boolean(data.private),ownerOnly:true});
     if(data.encoding!=="base64"||typeof data.content!=="string") return res.status(200).json({content:""});
-    return res.status(200).json({full_name:data.full_name,content:Buffer.from(data.content.replace(/\\s/g,""),"base64").toString("utf8").slice(0,9000)});
+    return res.status(200).json({full_name:data.full_name,content:Buffer.from(data.content.replace(/\s/g,""),"base64").toString("utf8").slice(0,9000)});
   } catch(error){console.error("Owner GitHub function error:",error);return res.status(500).json({error:"Unexpected GitHub server error."});}
 };
