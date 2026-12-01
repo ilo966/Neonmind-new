@@ -493,7 +493,9 @@ async function getGitHubPluginContext() {
 function renderConnectedPlugins() {
   const repos = Array.isArray(state.plugins.github) ? state.plugins.github : [];
   els.connectedGithubList.innerHTML = '';
-  els.githubPluginStatus.textContent = repos.length ? repos.length + ' public repo' + (repos.length === 1 ? '' : 's') + ' connected' : 'Not connected';
+  const ownerCount = repos.filter(repo => repo.ownerOnly).length;
+  const publicCount = repos.length - ownerCount;
+  els.githubPluginStatus.textContent = repos.length ? [ownerCount ? ownerCount + ' owner-only' : '', publicCount ? publicCount + ' public' : ''].filter(Boolean).join(' · ') + ' connected' : 'Not connected';
   repos.forEach(repo => {
     const row = document.createElement('div');
     row.className = 'connected-plugin';
