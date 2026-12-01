@@ -384,3 +384,25 @@ input:checked + .slider::before { transform: translateX(18px); }
 #filePreviewModal:not([hidden]){display:flex}
 .file-preview-card{width:min(720px,100%);margin:auto}
 .file-preview-body{min-height:120px}
+
+/* Neonmind refinement pass: clearer hierarchy, touch targets and responsive spacing */
+:root { color-scheme: dark; }
+body { -webkit-tap-highlight-color: transparent; }
+button, select, textarea, input { font-family: inherit; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent-primary); outline-offset: 2px;
+}
+.message-row { animation: messageSlideIn .18s ease-out both; }
+.assistant-content { line-height: 1.72; overflow-wrap: anywhere; }
+.assistant-content p + p { margin-top: 12px; }
+.assistant-content pre { max-width: 100%; }
+.input-box-container:focus-within { border-color: var(--border-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 10%, transparent); }
+.send-btn, .attach-btn, .message-action, .icon-btn { touch-action: manipulation; }
+.send-btn:disabled { opacity: .42; cursor: not-allowed; }
+.history-item { min-height: 42px; }
+@media (max-width: 600px) {
+  .chat-scroll-area { padding-left: 14px; padding-right: 14px; }
+  .input-dock { padding: 10px 12px max(12px, env(safe-area-inset-bottom)); }
+  .input-box-container { border-radius: 20px; }
+  .code-header-actions button { min-height: 38px; }
+}
