@@ -998,3 +998,184 @@
           </select>
         </div>
         <div class="setting-group">
+          <label for="handednessSelect">Sidebar position</label>
+          <select id="handednessSelect" class="text-input">
+            <option value="right">Right-handed (sidebar left)</option>
+            <option value="left">Left-handed (sidebar right)</option>
+          </select>
+          <p class="setting-help">Choose which side the chat history opens from.</p>
+        </div>
+        <div class="setting-row"><div><div class="setting-label">Chat file attachments</div><div class="setting-help">Allow attaching files to messages</div></div><label class="switch"><input type="checkbox" id="attachmentsToggle" checked><span class="slider"></span></label></div>
+        <div class="setting-group update-setting">
+          <div>
+            <div class="setting-label">App updates</div>
+            <div class="setting-help">Check the latest Neonmind version on GitHub.</div>
+          </div>
+          <button id="checkUpdatesBtn" class="btn-secondary" type="button">Check for updates</button>
+        </div>
+
+        <div class="setting-group">
+          <label for="apiEndpointInput">API Endpoint URL</label>
+          <input type="text" id="apiEndpointInput" class="text-input" placeholder="https://api.example.com/v1/chat/completions" />
+          <p class="setting-help">Use /api/chat for Vercel, or enter your deployed Vercel API URL in the Android app.</p>
+        </div>
+        <div class="setting-group">
+          <label for="systemPromptInput">System Instructions</label>
+          <textarea id="systemPromptInput" class="text-input" rows="3" placeholder="You are a helpful, concise AI assistant."></textarea>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Streaming Responses</div><div class="setting-help">Render tokens smoothly as they arrive</div></div>
+          <label class="switch"><input type="checkbox" id="streamToggle" checked><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="modal-footer"><button id="saveSettingsBtn" class="btn-primary">Save Changes</button></div>
+    </div>
+  </div>
+
+  <div id="pluginsModal" class="modal-overlay" hidden>
+    <div class="modal-card plugins-card" role="dialog" aria-modal="true" aria-labelledby="pluginsTitle">
+      <div class="modal-header"><div><h2 id="pluginsTitle">Plugins</h2><p class="setting-help">Connect services to give Neonmind more capabilities.</p></div><button id="closePluginsBtn" class="icon-btn" type="button" aria-label="Close plugins">×</button></div>
+      <div class="modal-body plugins-body">
+        <section class="plugin-section">
+          <h3>Available now</h3>
+          <article class="plugin-item">
+            <div class="plugin-icon github-plugin-icon">GH</div>
+            <div class="plugin-info"><strong>GitHub</strong><p>Connect public repositories, or your own Neonmind repository through the owner-only backend.</p><span id="githubPluginStatus" class="plugin-status">Not connected</span></div>
+          </article>
+          <label class="plugin-input-label" for="githubRepoInput">GitHub repository URL or owner/repo</label>
+          <div class="plugin-connect-row"><input id="githubRepoInput" class="text-input" type="text" placeholder="https://github.com/owner/repository"><button id="connectGithubBtn" class="btn-primary" type="button">Connect</button></div>
+          <div id="connectedGithubList" class="connected-plugin-list"></div>
+          <p class="setting-help">Your Neonmind repository uses owner-only read access. Other repositories use public read-only access.</p>
+        </section>
+        <section class="plugin-section">
+          <h3>More integrations</h3>
+          <div class="plugin-coming-grid">
+            <div class="plugin-coming-item"><strong>Google Drive</strong><span>OAuth setup required</span></div>
+            <div class="plugin-coming-item"><strong>Gmail</strong><span>OAuth setup required</span></div>
+            <div class="plugin-coming-item"><strong>Google Calendar</strong><span>OAuth setup required</span></div>
+            <div class="plugin-coming-item"><strong>Notion</strong><span>OAuth setup required</span></div>
+            <div class="plugin-coming-item"><strong>Discord</strong><span>Integration not configured</span></div>
+            <div class="plugin-coming-item"><strong>Slack</strong><span>Integration not configured</span></div>
+          </div>
+        </section>
+        <p id="pluginsMessage" class="plugins-message" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="js/app.js"></script>
+  <script id="neonmind-fx-script">
+    (function () {
+      const ACCOUNT_KEY = 'neonmind_account_v1';
+      const welcomeOverlay = document.getElementById('welcomeOverlay');
+      const oauthStack = document.getElementById('oauthButtonsStack');
+      const quickPanel = document.getElementById('quickSignInPanel');
+      const providerLabel = document.getElementById('quickSignInProviderLabel');
+      const nameInput = document.getElementById('accountNameInput');
+      const emailInput = document.getElementById('accountEmailInput');
+      const googleBtn = document.getElementById('googleSignInBtn');
+      const facebookBtn = document.getElementById('facebookSignInBtn');
+      const backBtn = document.getElementById('quickSignInBackBtn');
+      const escapeBtn = document.getElementById('escapeWelcomeBtn');
+      const escapeTopBtn = document.getElementById('welcomeEscapeTopBtn');
+      const accountStatusBtn = document.getElementById('accountStatusBtn');
+      const accountAvatar = document.getElementById('accountAvatar');
+      const accountStatusText = document.getElementById('accountStatusText');
+
+      let selectedProvider = 'Google';
+
+      function getSavedAccount() {
+        try {
+          const raw = localStorage.getItem(ACCOUNT_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function updateAccountPill(account) {
+        if (account && account.name) {
+          accountAvatar.textContent = account.name.trim().charAt(0).toUpperCase();
+          accountStatusText.textContent = account.name + ' (' + account.provider + ')';
+          accountStatusBtn.title = 'Signed in via ' + account.provider + ' (' + account.email + ') — Click to switch or sign out';
+        } else {
+          accountAvatar.textContent = 'G';
+          accountStatusText.textContent = 'Guest';
+          accountStatusBtn.title = 'Guest mode (not saved) — Click to sign in';
+        }
+      }
+
+      function openWelcome() {
+        quickPanel.classList.remove('is-active');
+        oauthStack.style.display = 'flex';
+        welcomeOverlay.classList.remove('is-hidden');
+        document.body.classList.add('nm-welcome-open');
+      }
+
+      function closeWelcome() {
+        welcomeOverlay.classList.add('is-hidden');
+        document.body.classList.remove('nm-welcome-open');
+      }
+
+      function showProviderForm(provider) {
+        selectedProvider = provider;
+        providerLabel.textContent = 'Sign in with ' + provider;
+        oauthStack.style.display = 'none';
+        quickPanel.classList.add('is-active');
+        nameInput.focus();
+      }
+
+      googleBtn.addEventListener('click', () => showProviderForm('Google'));
+      facebookBtn.addEventListener('click', () => showProviderForm('Facebook'));
+
+      backBtn.addEventListener('click', () => {
+        quickPanel.classList.remove('is-active');
+        oauthStack.style.display = 'flex';
+      });
+
+      quickPanel.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const account = {
+          provider: selectedProvider,
+          name: nameInput.value.trim() || 'User',
+          email: emailInput.value.trim()
+        };
+        try {
+          localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+        } catch {}
+        updateAccountPill(account);
+        closeWelcome();
+      });
+
+      function escapeWithoutSaving() {
+        try {
+          localStorage.removeItem(ACCOUNT_KEY);
+        } catch {}
+        updateAccountPill(null);
+        closeWelcome();
+      }
+
+      escapeBtn.addEventListener('click', escapeWithoutSaving);
+      escapeTopBtn.addEventListener('click', escapeWithoutSaving);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.body.classList.contains('nm-welcome-open')) {
+          escapeWithoutSaving();
+        }
+      });
+
+      accountStatusBtn.addEventListener('click', openWelcome);
+
+      const existing = getSavedAccount();
+      updateAccountPill(existing);
+      if (existing) {
+        closeWelcome();
+      } else {
+        openWelcome();
+      }
+    })();
+  </script>
+</body>
+</html>
