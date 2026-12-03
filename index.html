@@ -870,27 +870,9 @@
           <span>Continue with Google</span>
         </button>
 
-        <button id="facebookSignInBtn" class="nm-oauth-btn nm-oauth-facebook" type="button">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M22.675 0h-21.35C.597 0 0 .597 0 1.326v21.348C0 23.403.597 24 1.326 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.403 24 24 23.403 24 22.674V1.326C24 .597 23.403 0 22.675 0z"/>
-          </svg>
-          <span>Continue with Facebook</span>
-        </button>
       </div>
 
-      <!-- Interactive Account Confirmation Step -->
-      <form id="quickSignInPanel" class="nm-quick-signin-panel">
-        <div class="nm-quick-signin-header">
-          <span id="quickSignInProviderLabel">Sign in with Google</span>
-          <span style="color: var(--nm-cyan); font-size: 0.76rem;">Local Profile</span>
-        </div>
-        <input id="accountNameInput" class="nm-quick-input" type="text" placeholder="Your display name (e.g. Alex)" required />
-        <input id="accountEmailInput" class="nm-quick-input" type="email" placeholder="Email address (e.g. alex@gmail.com)" required />
-        <div class="nm-quick-actions">
-          <button id="quickSignInBackBtn" class="nm-btn-back" type="button">Back</button>
-          <button class="nm-btn-confirm" type="submit">Save &amp; Enter</button>
-        </div>
-      </form>
+      <p id="authMessage" class="nm-welcome-note" role="status" aria-live="polite">Use your Google account to sign in securely.</p>
 
       <div class="nm-divider">or</div>
 
@@ -1066,126 +1048,140 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
   <script src="js/app.js"></script>
-  <script id="neonmind-fx-script">
-    window.neonmindEnterGuest = function () {
-      try { localStorage.removeItem('neonmind_account_v1'); } catch (e) {}
-      const overlay = document.getElementById('welcomeOverlay');
-      if (overlay) overlay.classList.add('is-hidden');
-      document.body.classList.remove('nm-welcome-open');
-      const avatar = document.getElementById('accountAvatar');
-      const status = document.getElementById('accountStatusText');
-      if (avatar) avatar.textContent = 'G';
-      if (status) status.textContent = 'Guest';
+  <script type="module" id="neonmind-firebase-auth">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithRedirect,
+      getRedirectResult,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD005byY8jFV71T0sdWvP7yBT41MLRTQWk",
+      authDomain: "neonmind-ai-d97c2.firebaseapp.com",
+      projectId: "neonmind-ai-d97c2",
+      storageBucket: "neonmind-ai-d97c2.firebasestorage.app",
+      messagingSenderId: "1161513097622",
+      appId: "1:1161513097622:web:80c42c55c12e2f012df5b7",
+      measurementId: "G-K8DXCVSLXV"
     };
-    (function () {
-      const ACCOUNT_KEY = 'neonmind_account_v1';
-      const welcomeOverlay = document.getElementById('welcomeOverlay');
-      const oauthStack = document.getElementById('oauthButtonsStack');
-      const quickPanel = document.getElementById('quickSignInPanel');
-      const providerLabel = document.getElementById('quickSignInProviderLabel');
-      const nameInput = document.getElementById('accountNameInput');
-      const emailInput = document.getElementById('accountEmailInput');
-      const googleBtn = document.getElementById('googleSignInBtn');
-      const facebookBtn = document.getElementById('facebookSignInBtn');
-      const backBtn = document.getElementById('quickSignInBackBtn');
-      const escapeBtn = document.getElementById('escapeWelcomeBtn');
-      const escapeTopBtn = document.getElementById('welcomeEscapeTopBtn');
-      const accountStatusBtn = document.getElementById('accountStatusBtn');
-      const accountAvatar = document.getElementById('accountAvatar');
-      const accountStatusText = document.getElementById('accountStatusText');
 
-      let selectedProvider = 'Google';
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
 
-      function getSavedAccount() {
-        try {
-          const raw = localStorage.getItem(ACCOUNT_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch {
-          return null;
-        }
-      }
+    const overlay = document.getElementById("welcomeOverlay");
+    const googleButton = document.getElementById("googleSignInBtn");
+    const guestButton = document.getElementById("escapeWelcomeBtn");
+    const escapeTopButton = document.getElementById("welcomeEscapeTopBtn");
+    const accountButton = document.getElementById("accountStatusBtn");
+    const avatar = document.getElementById("accountAvatar");
+    const status = document.getElementById("accountStatusText");
+    const message = document.getElementById("authMessage");
+    let guestDismissed = false;
 
-      function updateAccountPill(account) {
-        if (account && account.name) {
-          accountAvatar.textContent = account.name.trim().charAt(0).toUpperCase();
-          accountStatusText.textContent = account.name + ' (' + account.provider + ')';
-          accountStatusBtn.title = 'Signed in via ' + account.provider + ' (' + account.email + ') — Click to switch or sign out';
-        } else {
-          accountAvatar.textContent = 'G';
-          accountStatusText.textContent = 'Guest';
-          accountStatusBtn.title = 'Guest mode (not saved) — Click to sign in';
-        }
-      }
+    function showWelcome() {
+      overlay.classList.remove("is-hidden");
+      document.body.classList.add("nm-welcome-open");
+    }
 
-      function openWelcome() {
-        quickPanel.classList.remove('is-active');
-        oauthStack.style.display = 'flex';
-        welcomeOverlay.classList.remove('is-hidden');
-        document.body.classList.add('nm-welcome-open');
-      }
+    function hideWelcome() {
+      overlay.classList.add("is-hidden");
+      document.body.classList.remove("nm-welcome-open");
+    }
 
-      function closeWelcome() {
-        welcomeOverlay.classList.add('is-hidden');
-        document.body.classList.remove('nm-welcome-open');
-      }
+    function setMessage(text) {
+      if (message) message.textContent = text;
+    }
 
-      function showProviderForm(provider) {
-        selectedProvider = provider;
-        providerLabel.textContent = 'Sign in with ' + provider;
-        oauthStack.style.display = 'none';
-        quickPanel.classList.add('is-active');
-        nameInput.focus();
-      }
-
-      googleBtn.addEventListener('click', () => showProviderForm('Google'));
-      facebookBtn.addEventListener('click', () => showProviderForm('Facebook'));
-
-      backBtn.addEventListener('click', () => {
-        quickPanel.classList.remove('is-active');
-        oauthStack.style.display = 'flex';
-      });
-
-      quickPanel.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const account = {
-          provider: selectedProvider,
-          name: nameInput.value.trim() || 'User',
-          email: emailInput.value.trim()
-        };
-        try {
-          localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
-        } catch {}
-        updateAccountPill(account);
-        closeWelcome();
-      });
-
-      function escapeWithoutSaving() {
-        try {
-          localStorage.removeItem(ACCOUNT_KEY);
-        } catch {}
-        updateAccountPill(null);
-        closeWelcome();
-      }
-
-      escapeBtn.addEventListener('click', escapeWithoutSaving);
-      escapeTopBtn.addEventListener('click', escapeWithoutSaving);
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && document.body.classList.contains('nm-welcome-open')) {
-          escapeWithoutSaving();
-        }
-      });
-
-      accountStatusBtn.addEventListener('click', openWelcome);
-
-      const existing = getSavedAccount();
-      updateAccountPill(existing);
-      if (existing) {
-        closeWelcome();
+    function showUser(user) {
+      if (user) {
+        const name = user.displayName || user.email || "Google user";
+        avatar.textContent = (name.trim().charAt(0) || "G").toUpperCase();
+        status.textContent = name;
+        accountButton.title = "Signed in with Google · " + (user.email || "");
       } else {
-        openWelcome();
+        avatar.textContent = "G";
+        status.textContent = "Guest";
+        accountButton.title = "Guest mode · Click to sign in";
       }
-    })();
+    }
+
+    async function finishRedirect() {
+      try {
+        await getRedirectResult(auth);
+      } catch (error) {
+        console.error("Google sign-in redirect failed:", error);
+        setMessage(error.code === "auth/unauthorized-domain"
+          ? "This website domain is not authorized in Firebase Authentication yet."
+          : "Google sign-in failed: " + (error.message || error.code));
+        showWelcome();
+      }
+    }
+
+    googleButton.addEventListener("click", async () => {
+      googleButton.disabled = true;
+      googleButton.querySelector("span").textContent = "Connecting to Google…";
+      setMessage("Redirecting to Google securely. Return here after choosing your account.");
+      try {
+        await signInWithRedirect(auth, provider);
+      } catch (error) {
+        console.error("Google sign-in failed:", error);
+        setMessage("Could not start Google sign-in: " + (error.message || error.code));
+        googleButton.disabled = false;
+        googleButton.querySelector("span").textContent = "Continue with Google";
+      }
+    });
+
+    function enterGuest() {
+      guestDismissed = true;
+      showUser(null);
+      hideWelcome();
+      setMessage("Guest mode. Sign in with Google whenever you're ready.");
+    }
+
+    guestButton.addEventListener("click", enterGuest);
+    escapeTopButton.addEventListener("click", enterGuest);
+    window.neonmindEnterGuest = enterGuest;
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && document.body.classList.contains("nm-welcome-open")) enterGuest();
+    });
+
+    accountButton.addEventListener("click", async () => {
+      if (auth.currentUser) {
+        if (window.confirm("Sign out of your Google account?")) {
+          try {
+            await signOut(auth);
+            guestDismissed = true;
+            showUser(null);
+            showWelcome();
+          } catch (error) {
+            setMessage("Sign-out failed: " + (error.message || error.code));
+          }
+        }
+      } else {
+        guestDismissed = false;
+        showWelcome();
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      showUser(user);
+      if (user) {
+        guestDismissed = false;
+        hideWelcome();
+        setMessage("Signed in with Google.");
+      } else if (!guestDismissed) {
+        showWelcome();
+      }
+    });
+
+    finishRedirect();
   </script>
 </body>
 </html>
